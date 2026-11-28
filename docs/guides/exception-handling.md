@@ -166,7 +166,7 @@ Todo error previsible se ataja **antes** de que lo lance la base de datos o el s
   - Las restricciones del DTO (longitudes, mínimos, obligatoriedad) deben coincidir con las del schema de Mongoose.
   - Los textos llevan `@Trim()` (`@common/application/decorators`), para que un valor con solo espacios no supere `@IsNotEmpty()`.
   - Los objetos anidados llevan `@IsObject()`, y además `@IsDefined()` si son obligatorios: `@ValidateNested()` por sí solo acepta `undefined` y `null`.
-  - Un `@ValidateIf()` nunca debe dejar sin validar un dato que llegue informado.
+  - Un `@ValidateIf()` nunca debe dejar sin validar un dato que llegue informado. Para los campos obligatorios solo según otro campo, usa `@IsRequiredWhen()` junto a `@IsAbsentWhen()` (`@common/application/decorators`): obligatorio en su caso y rechazado si llega en otro (ej. `mealsAllowance` solo con `meals: ALLOWANCE`).
   - Los textos libres llevan `@MaxLength()` con los límites de `TEXT_MAX_LENGTH` (`@common/application/constants`) y `@IsSafeText()`, que rechaza `<`, `>` y los caracteres invisibles.
   - Los textos opcionales usan `@Trim({ emptyToNull: true })`: un texto vacío equivale a no informarlo (`null`).
   - En las ediciones parciales, los campos obligatorios llevan `@IsOptionalNotNull()` (`@common/application/decorators`): se pueden omitir, pero un `null` se valida y se rechaza. `@IsOptional()` lo dejaría pasar sin validar.

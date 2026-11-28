@@ -110,11 +110,11 @@ erDiagram
 
 ---
 
-## 2. Job Offers — 🚧 En construcción (schemas y dominio implementados)
+## 2. Job Offers — 🚧 En construcción (schemas, dominio y aplicación implementados)
 
 Colección propia (`job_offers`), no embebida en `users`: las ofertas se buscan y listan por sí mismas (ciudad, fechas, especialidad...), y un usuario puede publicar muchas.
 
-> Schemas en `src/jobs/infrastructure/persistence/schemas/` (`JobOffers`, `Publisher`, `JobSchedule`, `JobSession`, `JobPosition`, `JobBenefits`, `MealsAllowance`, `Costume`) y `MoneySchema` en `@common/infrastructure/persistence/schemas`. Dominio en `src/jobs/domain/` (ver «Dominio» más abajo). Pendiente: DTOs, casos de uso, repositorio de Mongo y endpoints.
+> Schemas en `src/jobs/infrastructure/persistence/schemas/` (`JobOffers`, `Publisher`, `JobSchedule`, `JobSession`, `JobPosition`, `JobBenefits`, `MealsAllowance`, `Costume`) y `MoneySchema` en `@common/infrastructure/persistence/schemas`. Dominio en `src/jobs/domain/` (ver «Dominio» más abajo) y aplicación en `src/jobs/application/` (ver «Aplicación»). Pendiente: mapper, repositorio de Mongo, controlador y endpoints.
 
 ```mermaid
 erDiagram
@@ -300,7 +300,28 @@ Una vez creada, **ningún dato de la oferta se puede modificar** (título, pago,
 | Renovar o eliminar una oferta cancelada | **409** `JOB-ALREADY_CANCELLED` | `JOBS-DOM-ENT-JOB_OFFE-002` / `005` |
 | Renovar cuando el trabajo ya ha empezado | **409** `JOB-ALREADY_STARTED` | `JOBS-DOM-ENT-JOB_OFFE-003` |
 
-> El DTO atajará con un **400** los errores de formato antes de llegar a la entidad; la entidad los vuelve a comprobar como invariantes.
+> El DTO ataja con un **400** los errores de formato antes de llegar a la entidad; la entidad los vuelve a comprobar como invariantes.
+
+### ⚙️ Aplicación (`src/jobs/application/`)
+
+**DTOs:** `CreateJobOfferDto` (body de `POST /job-offers`) con sus anidados `CreateJobScheduleDto`, `CreateJobSessionDto`, `CreateJobPositionDto`, `CreateJobBenefitsDto`, `CreateMealsAllowanceDto` y `CreateCostumeDto`; `CreateMoneyDto` y `PaginationDto` en `@common/application/dtos`; `FindPublicJobOffersDto` (query de `GET /job-offers`).
+
+- **Campos que dependen de otro:** `@IsRequiredWhen()` + `@IsAbsentWhen()` (`@common/application/decorators`). Con `sameHoursEveryDay: true`, el rango y las horas son obligatorios y `sessions` está prohibido; con `false`, al revés. Igual con `mealsAllowance` (solo con `meals: ALLOWANCE`) y `costume.dressCode` (prohibido con `provided: true`).
+- **Límites:** `positions` de 1 a `MAX_POSITIONS`, `sessions` de 1 a `MAX_SESSIONS`, importes `@IsInt()` y `@Min(1)`, fechas `YYYY-MM-DD` que existan (`@IsISO8601({ strict: true })`), horas `HH:mm`, zona horaria IANA (`@IsTimeZone()`).
+- **Paginación:** `page` >= 1 (por defecto 1) y `limit` de 1 a 50 (por defecto 20), constantes en `PAGINATION`. Llegan como texto en la query y `@Type(() => Number)` los convierte.
+
+| Caso de uso | Qué hace | Errores |
+| :---------- | :------- | :------ |
+| `CreateJobOfferUseCase` | Publicador desde el perfil activo ➔ `JobOfferEntity.create()` ➔ `create` | 400 reglas; 404 perfil activo |
+| `FindJobOfferUseCase` | Por id, solo si `isVisibleTo(user)`: pública, o propia aunque esté caducada o cancelada | 404 (también si no puede verla: no revela que existe) |
+| `FindPublicJobOffersUseCase` | `PUBLISHED` y `expiresAt > ahora`, con filtros (`city`, `specialty`, `danceStyle`, `venueType`, `from`, `to`) y página | — |
+| `FindMyJobOffersUseCase` | Las del usuario con cualquiera de sus perfiles, incluidas caducadas y canceladas | — |
+| `RenewJobOfferUseCase` | `findById` ➔ `renew()` ➔ `renew` | 404; 403; 409 cancelada o empezada |
+| `CancelJobOfferUseCase` | `findById` ➔ `cancel()` ➔ `cancel` | 404; 403; 409 ya cancelada |
+
+- Cada flujo tiene un solo caso de uso, así que el controlador los llamará directamente, sin servicios intermedios.
+- `renew` y `cancel` del repositorio solo escriben si la oferta sigue `PUBLISHED`. Si otra petición la canceló entre la consulta y la escritura, devuelven `null` y el caso de uso responde **409** `JOB-ALREADY_CANCELLED` (`JOBS-APP-USE-RENE_JOB_OFFE-002` / `JOBS-APP-USE-CANC_JOB_OFFE-002`).
+- //TODO: Quienes se postularon también verán por id las ofertas caducadas o canceladas cuando existan las postulaciones.
 
 ### Reglas de integridad
 

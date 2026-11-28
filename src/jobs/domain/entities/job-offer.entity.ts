@@ -214,6 +214,12 @@ export class JobOfferEntity {
     return !this.isCancelled && this._expiresAt.getTime() > now.getTime();
   }
 
+  //* Por su id la ve todo el mundo mientras es pública, y siempre quien la publicó
+  //TODO: Quienes se postularon también la verán (caducada o cancelada) cuando existan las postulaciones
+  public isVisibleTo(userId: string, now: Date = new Date()): boolean {
+    return this.isPublic(now) || this.isPublishedBy(userId);
+  }
+
   public hasStarted(now: Date = new Date()): boolean {
     return this._schedule.hasStarted(now);
   }

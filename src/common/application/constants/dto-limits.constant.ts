@@ -24,3 +24,10 @@ export const AVATAR_MAX_SIZE = 10 * 1024 * 1024;
 
 //* Solo URLs absolutas y cifradas (descarta `http://`, `ftp://` y rutas sin protocolo)
 export const HTTPS_URL_OPTIONS = { protocols: ['https'], require_protocol: true };
+
+//* Paginación de los listados: tamaño de página por defecto y máximo
+export const PAGINATION = {
+  DEFAULT_PAGE: 1,
+  DEFAULT_LIMIT: 20,
+  MAX_LIMIT: 50,
+} as const;

@@ -1,4 +1,5 @@
 //? Imports de usuario
+import { PaginatedType, PaginationType } from '@common/domain/interfaces';
 import { BaseRepositoryInterface } from '@common/repositories';
 
 import { DanceStyleEnum, SpecialtyEnum } from '@users/domain/enums';
@@ -7,16 +8,6 @@ import { JobOfferEntity } from '@jobs/domain/entities';
 import { VenueTypeEnum } from '@jobs/domain/enums';
 
 export const JOB_OFFERS_REPOSITORY = Symbol('JOB_OFFERS_REPOSITORY');
-
-export interface PaginationType {
-  page: number;
-  limit: number;
-}
-
-export interface PaginatedType<T> extends PaginationType {
-  items: T[];
-  total: number;
-}
 
 //TODO: Filtros y normalización de la ciudad pendientes de decidir
 export interface FindPublicJobOffersType extends PaginationType {
@@ -40,9 +31,9 @@ export interface JobOffersRepository extends BaseRepositoryInterface<JobOfferEnt
     pagination: PaginationType,
   ): Promise<PaginatedType<JobOfferEntity>>;
   create(entity: JobOfferEntity): Promise<JobOfferEntity>;
-  //* `$set` de `expiresAt` y `renewedAt`
+  //* `$set` de `expiresAt` y `renewedAt`, solo si sigue `PUBLISHED` (si no, `null`: se canceló entretanto)
   renew(entity: JobOfferEntity): Promise<JobOfferEntity | null>;
-  //* `$set` de `status` y `cancelledAt` (borrado lógico)
+  //* `$set` de `status` y `cancelledAt` (borrado lógico), solo si sigue `PUBLISHED` (si no, `null`)
   cancel(entity: JobOfferEntity): Promise<JobOfferEntity | null>;
   exists(id: string): Promise<boolean>;
 }
