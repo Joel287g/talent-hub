@@ -110,11 +110,11 @@ erDiagram
 
 ---
 
-## 2. Job Offers — 🚧 En construcción (schemas implementados)
+## 2. Job Offers — 🚧 En construcción (schemas y dominio implementados)
 
 Colección propia (`job_offers`), no embebida en `users`: las ofertas se buscan y listan por sí mismas (ciudad, fechas, especialidad...), y un usuario puede publicar muchas.
 
-> Schemas en `src/jobs/infrastructure/persistence/schemas/` (`JobOffers`, `Publisher`, `JobSchedule`, `JobSession`, `JobPosition`, `JobBenefits`, `MealsAllowance`, `Costume`) y `MoneySchema` en `@common/infrastructure/persistence/schemas`. Pendiente: entidad, repositorio, casos de uso y endpoints.
+> Schemas en `src/jobs/infrastructure/persistence/schemas/` (`JobOffers`, `Publisher`, `JobSchedule`, `JobSession`, `JobPosition`, `JobBenefits`, `MealsAllowance`, `Costume`) y `MoneySchema` en `@common/infrastructure/persistence/schemas`. Dominio en `src/jobs/domain/` (ver «Dominio» más abajo). Pendiente: DTOs, casos de uso, repositorio de Mongo y endpoints.
 
 ```mermaid
 erDiagram
@@ -163,7 +163,7 @@ erDiagram
         boolean sameHoursEveryDay "Todos los días con el mismo horario"
         Date startDate "Primer día (derivado de sessions, para buscar)"
         Date endDate "Último día (derivado de sessions, para buscar)"
-        Array~JobSession~ sessions "Un elemento por día de trabajo (1..N, sin máximo)"
+        Array~JobSession~ sessions "Un elemento por día de trabajo (1..92: como máximo 3 meses)"
     }
 
     JOB_SESSIONS {
@@ -237,7 +237,7 @@ Las ofertas **se publican al crearlas** (sin borradores). Una oferta publicada a
 
 - `expiresAt` lo calcula el backend al publicar y al renovar; el cliente no lo envía. Sustituye a la antigua fecha límite de candidaturas.
 - **No hay estado `EXPIRED` ni tareas programadas:** el listado público filtra `status: PUBLISHED` y `expiresAt > ahora`, así que una oferta caduca sola, sin depender de un proceso que la actualice.
-- La duración del **trabajo** (las sesiones) es libre: 2 días, una semana o un mes. No tiene relación con la duración de la publicación.
+- La duración del **trabajo** (las sesiones) va de 1 día a **3 meses naturales** (`JOB_OFFER_RULES.MAX_SCHEDULE_MONTHS`): el último día debe caer antes de que se cumplan 3 meses desde el primero (01-07 ➔ 30-09 vale; 01-10 no). Evita ofertas infinitas. No tiene relación con la duración de la publicación.
 
 ### 🔒 Inmutabilidad: las ofertas no se editan
 
@@ -264,13 +264,51 @@ Una vez creada, **ningún dato de la oferta se puede modificar** (título, pago,
 - Solo quien la publicó puede eliminarla.
 - El schema bloquea `deleteOne`, `deleteMany`, `findOneAndDelete`, `replaceOne` y `findOneAndReplace`: con Mongoose no se puede borrar ni reemplazar una oferta.
 
+### 🧩 Dominio (`src/jobs/domain/`)
+
+| Elemento | Responsabilidad |
+| :------- | :-------------- |
+| `JobOfferEntity` | Raíz del agregado. `create(body, publisher, now)` valida todo y calcula `expiresAt`. Solo muta con `renew()` y `cancel()`; `isPublic(now)`, `hasStarted(now)` e `isPublishedBy(userId)` |
+| `PublisherEntity` | `fromActiveProfile(user)`: el publicador sale del perfil activo (404 si no existe) |
+| `JobScheduleEntity` / `JobSessionEntity` | Expande el rango en sesiones, las ordena y deriva `startDate` / `endDate`. `startsAt` = inicio de la primera sesión en su zona horaria |
+| `JobPositionEntity` | `quantity` entero >= 1, estilos sin repetir, `pay` en `MoneyEntity` |
+| `JobBenefitsEntity`, `MealsAllowanceEntity`, `CostumeEntity` | Coherencia de dietas y vestuario; `MealsAllowanceEntity.totalFor(days)` |
+| `MoneyEntity` (`@common/domain/entities`) | Objeto de valor: céntimos enteros > 0, `EUR` por defecto |
+| `@jobs/domain/helpers` | Días de calendario (`YYYY-MM-DD`) y horas locales en zonas IANA con `Intl`, teniendo en cuenta el horario de verano |
+| `JOB_OFFERS_REPOSITORY` | Puerto: `create`, `findById`, `findPublic`, `findByPublisher`, `renew`, `cancel`, `exists`. **Sin `update` genérico** |
+
+- **Horas locales:** las sesiones se guardan en la hora local de la oferta (`timezone`). Para comparar con «ahora» (empezado, caducidad) se convierten a UTC: `23:30` del 12-12 en `Europe/Madrid` ➔ `22:30Z`.
+- **Sesiones solapadas:** una sesión que cruza la medianoche no puede terminar después de que empiece la del día siguiente.
+- **Ya empezado:** el trabajo empieza en `schedule.startsAt`. No se publica una oferta cuyo trabajo ya ha empezado, ni se renueva.
+- **Cancelar** se permite aunque el trabajo haya empezado (solo exige ser quien la publicó y que no esté ya cancelada).
+
+| Situación | Respuesta | Código |
+| :-------- | :-------- | :----- |
+| Zona horaria no IANA | **400** `JOB-INVALID_SCHEDULE` | `JOBS-DOM-ENT-JOB_SCHE-003` |
+| Fecha inexistente o `endDate < startDate` | **400** `JOB-INVALID_SCHEDULE` | `JOBS-DOM-ENT-JOB_SCHE-001` / `002` |
+| Sin sesiones, hora mal formada o `startTime == endTime` | **400** `JOB-INVALID_SCHEDULE` | `JOBS-DOM-ENT-JOB_SCHE-004` / `005` |
+| Día repetido o sesiones solapadas | **400** `JOB-INVALID_SCHEDULE` | `JOBS-DOM-ENT-JOB_SCHE-006` / `007` |
+| El trabajo ya ha empezado al publicar | **400** `JOB-INVALID_SCHEDULE` | `JOBS-DOM-ENT-JOB_SCHE-008` |
+| El trabajo dura 3 meses o más (rango / días sueltos) | **400** `JOB-INVALID_SCHEDULE` | `JOBS-DOM-ENT-JOB_SCHE-009` / `011` |
+| Más de 92 sesiones (se rechaza antes de recorrerlas) | **400** `JOB-INVALID_SCHEDULE` | `JOBS-DOM-ENT-JOB_SCHE-010` |
+| Menos de 1 o más de 10 puestos | **400** `JOB-INVALID_POSITIONS` | `JOBS-DOM-ENT-JOB_OFFE-006` |
+| `quantity` no entero o < 1; estilo repetido | **400** `JOB-INVALID_POSITIONS` | `JOBS-DOM-ENT-JOB_POSI-001` / `002` |
+| Importe no entero o <= 0 | **400** `BAD_REQUEST` | `COMM-DOM-ENT-MONE-001` |
+| `mealsAllowance` sin `ALLOWANCE` (o al revés); dress code con vestuario aportado | **400** `JOB-INVALID_BENEFITS` | `JOBS-DOM-ENT-JOB_BENE-001` / `JOBS-DOM-ENT-COST-001` |
+| Perfil activo inexistente al publicar | **404** `USER-PERSONAL_PROFILE_NOT_FOUND` / `USER-BUSINESS_PROFILE_NOT_FOUND` | `JOBS-DOM-ENT-PUBL-001` / `002` |
+| Renovar o eliminar una oferta ajena | **403** `JOB-NOT_OWNER` | `JOBS-DOM-ENT-JOB_OFFE-001` / `004` |
+| Renovar o eliminar una oferta cancelada | **409** `JOB-ALREADY_CANCELLED` | `JOBS-DOM-ENT-JOB_OFFE-002` / `005` |
+| Renovar cuando el trabajo ya ha empezado | **409** `JOB-ALREADY_STARTED` | `JOBS-DOM-ENT-JOB_OFFE-003` |
+
+> El DTO atajará con un **400** los errores de formato antes de llegar a la entidad; la entidad los vuelve a comprobar como invariantes.
+
 ### Reglas de integridad
 
 | Bloque         | Regla                                                                                                                                  |
 | :------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
 | Body           | `publisher`, `status`, `publishedAt`, `expiresAt`, `renewedAt`, `cancelledAt`, `createdAt` y `updatedAt` **no se envían**              |
 | `schedule`     | Con `sameHoursEveryDay: true` solo rango + horas; con `false` solo `sessions`. Nunca ambos                                             |
-| `schedule`     | Fechas `YYYY-MM-DD`, horas `HH:mm`, `endDate >= startDate`, un día por sesión, `startTime != endTime`, sin máximo de días, no en el pasado |
+| `schedule`     | Zona horaria IANA, fechas `YYYY-MM-DD`, horas `HH:mm`, `endDate >= startDate`, un día por sesión, `startTime != endTime`, sin solapes, que no haya empezado. **Duración máxima: 3 meses naturales** del primer al último día (máx. 92 sesiones) |
 | `positions`    | De 1 a 10 puestos; `quantity` entero >= 1 (sin máximo); `danceStyles` sin repetir (vacío = cualquier estilo)                          |
 | `Money`        | `amount` en céntimos, entero y > 0 (no hay ofertas gratuitas); `currency` solo `EUR`                                                   |
 | `benefits`     | `mealsAllowance` (`amount` + `unit`) obligatorio con `meals: ALLOWANCE` y `null` en otro caso; `maxFuelAllowance` es `null` o > 0     |

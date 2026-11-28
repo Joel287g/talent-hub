@@ -139,7 +139,7 @@ Este glosario define los conceptos clave, patrones y terminología utilizados en
 ## V
 
 - **Value Object (Objeto de Valor):** Objeto inmutable de la capa de Dominio que representa una característica descriptiva. **No tiene identidad (ID)** y se distingue únicamente por su valor. Se autovalida al instanciarse.
-  - _Ejemplo:_ `UidValueObject`, `Phone`. Si dos UIDs tienen el mismo texto, son exactamente el mismo objeto de valor para el negocio.
+  - _Ejemplo:_ `UidValueObject`, `Phone`, `MoneyEntity` (importe en céntimos enteros). Si dos UIDs tienen el mismo texto, son exactamente el mismo objeto de valor para el negocio.
 
 ---
 ---

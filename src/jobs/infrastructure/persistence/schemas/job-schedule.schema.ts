@@ -2,6 +2,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 
 //? Imports de usuario
+import { JOB_OFFER_RULES } from '@jobs/domain/constants';
 import {
   JobSession,
   JobSessionSchema,
@@ -46,8 +47,9 @@ export class JobSchedule {
     required: true,
     type: [JobSessionSchema],
     validate: {
-      validator: (sessions: JobSession[]) => sessions.length > 0,
-      message: 'sessions must contain at least 1 session',
+      validator: (sessions: JobSession[]) =>
+        sessions.length >= 1 && sessions.length <= JOB_OFFER_RULES.MAX_SESSIONS,
+      message: `sessions must contain between 1 and ${JOB_OFFER_RULES.MAX_SESSIONS} sessions`,
     },
   })
   sessions: JobSession[];
