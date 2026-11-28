@@ -23,5 +23,7 @@ import * as jobsUseCases from '@jobs/application/use-cases';
       useClass: MongoDBJobOffersRepository,
     },
   ],
+  //* Para JobTemplatesModule (guardar una oferta como plantilla): solo lee ofertas
+  exports: [JOB_OFFERS_REPOSITORY],
 })
 export class JobsModule {}

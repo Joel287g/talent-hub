@@ -140,6 +140,8 @@ Además de que la entidad no tenga métodos de edición, el schema `JobOffers` (
 - //TODO: Normalizar la ciudad al guardarla si la collation no basta (ej. «Valencia» / «València»).
 - //TODO: Decidir si el listado público debe verse sin iniciar sesión (`@PublicJwt()`).
 
+> Para no rellenar cada vez los mismos datos, un perfil puede guardar plantillas y precargar con ellas el formulario (ver [Plantillas de Ofertas](./job-templates.md)).
+
 ---
 
-**Main menu:** [README.md](../../README.md) || **Previous:** [Perfiles de Usuario](./user-profiles.md) || **Next:** [Diagramas ER](../architecture/entity-relationship-diagram.md)
+**Main menu:** [README.md](../../README.md) || **Previous:** [Perfiles de Usuario](./user-profiles.md) || **Next:** [Plantillas de Ofertas](./job-templates.md)

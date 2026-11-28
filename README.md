@@ -43,7 +43,7 @@ src/
 ├── common/              # Elementos transversales (Dominio e Infraestructura compartida)
 ├── configuration/       # Configuración global del sistema
 ├── jobs/                # Módulo de ofertas de empleo (Dominio, Aplicación, Infraestructura)
-├── job-templates/       # Módulo de plantillas de ofertas (en construcción)
+├── job-templates/       # Módulo de plantillas de ofertas (Dominio, Aplicación, Infraestructura)
 ├── logger/              # Módulo centralizado de trazabilidad y consola
 ├── sniffer/             # Módulo de auditoría y telemetría de red HTTP
 ├── users/               # Módulo de usuarios (Dominio, Aplicación, Infraestructura)
@@ -60,6 +60,7 @@ Para profundizar en las decisiones técnicas y operativas, consulta las guías e
 - [Autenticación (JWT + Passport)](./docs/guides/authentication.md)
 - [Perfiles de Usuario (Personal y Empresa)](./docs/guides/user-profiles.md)
 - [Ofertas de Empleo](./docs/guides/job-offers.md)
+- [Plantillas de Ofertas](./docs/guides/job-templates.md)
 - [Diagramas ER](./docs/architecture/entity-relationship-diagram.md)
 
 ## ⚙️ Guía de Inicio Rápido

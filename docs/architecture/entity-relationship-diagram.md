@@ -578,11 +578,11 @@ Los tres son el body de `POST /job-offers` (el publicador sale del perfil activo
 
 ---
 
-## 3. Job Templates — 🚧 En construcción (schemas, dominio y aplicación implementados)
+## 3. Job Templates
 
 Plantillas de ofertas: datos que un perfil reutiliza para **precargar el formulario** de una oferta nueva (ej. una discoteca que busca gogós cada semana). La oferta se sigue creando con `POST /job-offers`, así que mantiene todas sus reglas: validación, inmutabilidad y caducidad.
 
-> Módulo propio (`src/job-templates`, alias `@job-templates`), colección `job_templates`. Schemas en `src/job-templates/infrastructure/persistence/schemas/` (`JobTemplates`, `TemplateOwner`, `TemplateSchedule`, `TemplatePosition`, `TemplateBenefits`, `TemplateMealsAllowance`, `TemplateCostume`). Dominio en `src/job-templates/domain/` (ver «Dominio» más abajo) y aplicación en `src/job-templates/application/` (ver «Aplicación»). Pendiente: mapper, repositorio de Mongo, controlador y endpoints.
+> Módulo propio (`src/job-templates`, alias `@job-templates`), colección `job_templates`. Schemas en `src/job-templates/infrastructure/persistence/schemas/` (`JobTemplates`, `TemplateOwner`, `TemplateSchedule`, `TemplatePosition`, `TemplateBenefits`, `TemplateMealsAllowance`, `TemplateCostume`). Dominio en `src/job-templates/domain/` (ver «Dominio» más abajo) y aplicación en `src/job-templates/application/` (ver «Aplicación»). Endpoints, respuestas y errores HTTP en la [Guía de Plantillas de Ofertas](../guides/job-templates.md).
 
 ```mermaid
 erDiagram
@@ -719,9 +719,9 @@ erDiagram
 - Copia título, descripción, requisitos, lugar, dirección, puestos (sin sus `_id`) y beneficios.
 - Del horario solo copia `timezone` y, si la oferta usó `sameHoursEveryDay: true`, el `startTime` / `endTime` de sus sesiones. Las fechas nunca.
 - Sirve con cualquier oferta propia, aunque esté caducada o cancelada.
-- El módulo lee la oferta con el puerto `JOB_OFFERS_REPOSITORY`, que exportará el `JobsModule`.
+- El módulo lee la oferta con el puerto `JOB_OFFERS_REPOSITORY`, que exporta el `JobsModule` (solo lectura).
 
-### Endpoints previstos
+### Endpoints (detalle en la [guía](../guides/job-templates.md))
 
 | Ruta | Qué hace |
 | :--- | :------- |
