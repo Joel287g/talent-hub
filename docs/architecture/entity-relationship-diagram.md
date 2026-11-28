@@ -1,4 +1,4 @@
-# 🗄️ Diagrama Entidad-Relación — Módulo de Usuarios (Subesquemas Embebidos)
+# 🗄️ Diagramas Entidad-Relación (Subesquemas Embebidos)
 
 ## 1. Users
 
@@ -49,7 +49,7 @@ erDiagram
         boolean availableToTravel "Disponible para viajar"
         boolean ownTransportation "Posee transporte propio"
 
-        Array~SpecialtyEnum~ specialties "DANCER | CHOREOGRAPHER | INSTRUCTOR"
+        Array~SpecialtyEnum~ specialties "DANCER | CHOREOGRAPHER | INSTRUCTOR | GOGO"
         Array~DanceStyleEnum~ danceStyles "HEELS | URBAN | SALSA | BACHATA | ..."
 
         Date createdAt
@@ -107,3 +107,412 @@ erDiagram
         Date updatedAt
     }
 ```
+
+---
+
+## 2. Job Offers — 🚧 En construcción (schemas implementados)
+
+Colección propia (`job_offers`), no embebida en `users`: las ofertas se buscan y listan por sí mismas (ciudad, fechas, especialidad...), y un usuario puede publicar muchas.
+
+> Schemas en `src/jobs/infrastructure/persistence/schemas/` (`JobOffers`, `Publisher`, `JobSchedule`, `JobSession`, `JobPosition`, `JobBenefits`, `MealsAllowance`, `Costume`) y `MoneySchema` en `@common/infrastructure/persistence/schemas`. Pendiente: entidad, repositorio, casos de uso y endpoints.
+
+```mermaid
+erDiagram
+    USERS ||--o{ JOB_OFFERS : "Un usuario publica 0..N ofertas con su perfil activo (personal o empresa)"
+    JOB_OFFERS ||--|| PUBLISHER : "Quién publica (1..1)"
+    JOB_OFFERS ||--|| ADDRESS : "Dónde se trabaja (1..1)"
+    JOB_OFFERS ||--|| JOB_SCHEDULE : "Fechas y horarios (1..1)"
+    JOB_SCHEDULE ||--|{ JOB_SESSIONS : "Un día de trabajo con su horario (1..N)"
+    JOB_OFFERS ||--|{ JOB_POSITIONS : "Perfiles que se buscan (1..N)"
+    JOB_OFFERS ||--|| JOB_BENEFITS : "Gasolina, alojamiento, dietas y vestuario (1..1)"
+    JOB_BENEFITS ||--o| MEALS_ALLOWANCE : "Dietas en dinero, por día o en total (0..1)"
+    JOB_BENEFITS ||--|| COSTUME : "Quién aporta el vestuario (1..1)"
+
+    JOB_OFFERS {
+        ObjectId _id PK
+        Publisher publisher "userId + perfil con el que se publica"
+        string title "Título de la oferta (máx. 100)"
+        string description "Descripción del trabajo (máx. 1000)"
+        string requirements "Requisitos (opcional, máx. 1000)"
+
+        VenueTypeEnum venueType "NIGHTCLUB | CLUB | BAR | HOOKAH_LOUNGE | ..."
+        string venueName "Nombre del local (opcional, máx. 100)"
+        Address address "Dónde se trabaja"
+
+        JobSchedule schedule "Días y horarios"
+        Array~JobPosition~ positions "Puestos: especialidad, estilos, cantidad y pago (1..10)"
+        JobBenefits benefits "Gasolina, alojamiento, dietas y vestuario"
+
+        JobOfferStatusEnum status "PUBLISHED | CANCELLED"
+        Date publishedAt "Cuándo se publicó (= createdAt: se publica al crearla)"
+        Date expiresAt "Deja de ser pública: publicación o renovación + 14 días, o el primer día de trabajo"
+        Date renewedAt "Última renovación (opcional)"
+        Date cancelledAt "Cuándo la eliminó quien la publicó (opcional)"
+        Date createdAt
+        Date updatedAt
+    }
+
+    PUBLISHER {
+        ObjectId userId FK "users._id"
+        ProfileTypeEnum profileType "PERSONAL | BUSINESS"
+        ObjectId businessProfileId FK "users.businessProfiles._id (solo BUSINESS)"
+    }
+
+    JOB_SCHEDULE {
+        string timezone "IANA (ej. Europe/Madrid)"
+        boolean sameHoursEveryDay "Todos los días con el mismo horario"
+        Date startDate "Primer día (derivado de sessions, para buscar)"
+        Date endDate "Último día (derivado de sessions, para buscar)"
+        Array~JobSession~ sessions "Un elemento por día de trabajo (1..N, sin máximo)"
+    }
+
+    JOB_SESSIONS {
+        Date date "Día (único dentro de la oferta), guardado a las 00:00 UTC"
+        string startTime "HH:mm (ej. 03:00)"
+        string endTime "HH:mm; si es menor que startTime, termina al día siguiente"
+    }
+
+    JOB_POSITIONS {
+        ObjectId _id PK "Id propio: las postulaciones indicarán a qué puesto se postula"
+        SpecialtyEnum specialty "DANCER | INSTRUCTOR | CHOREOGRAPHER | GOGO"
+        Array~DanceStyleEnum~ danceStyles "TWERK | HEELS | ... (vacío = cualquier estilo)"
+        number quantity "Personas que se buscan (>= 1, sin máximo)"
+        Money pay "Pago fijo por persona por todo el trabajo"
+    }
+
+    JOB_BENEFITS {
+        Money maxFuelAllowance "Gasolina: máximo por persona que conduce hasta el trabajo (opcional)"
+        boolean accommodation "Ofrece alojamiento"
+        MealsEnum meals "NONE | ALLOWANCE (dinero) | PROVIDED (comida)"
+        MealsAllowance mealsAllowance "Dietas en dinero (solo ALLOWANCE)"
+        Costume costume "Vestuario"
+    }
+
+    MEALS_ALLOWANCE {
+        Money amount "Importe por persona"
+        MealsAllowanceUnitEnum unit "PER_DAY (por día trabajado) | TOTAL (por todo el trabajo)"
+    }
+
+    COSTUME {
+        boolean provided "true: lo aporta quien publica la oferta"
+        string dressCode "Vestuario que debe conseguir cada persona (solo si provided = false, opcional, máx. 150)"
+    }
+
+    MONEY {
+        number amount "Céntimos, entero > 0 (80 € = 8000; 0,26 €/km = 26)"
+        string currency "ISO 4217 (solo EUR en el MVP)"
+    }
+```
+
+### Enums nuevos
+
+| Enum                    | Valores                                                                                                                                   |
+| :---------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| `VenueTypeEnum`         | `NIGHTCLUB`, `CLUB`, `BAR`, `HOOKAH_LOUNGE` (tetería), `RESTAURANT`, `HOTEL`, `PRIVATE_EVENT`, `FESTIVAL`, `THEATER`, `ACADEMY`, `OTHER` |
+| `JobOfferStatusEnum`    | `PUBLISHED`, `CANCELLED`                                                                                                                  |
+| `MealsEnum`             | `NONE`, `ALLOWANCE`, `PROVIDED`                                                                                                           |
+| `MealsAllowanceUnitEnum` | `PER_DAY`, `TOTAL`                                                                                                                       |
+
+Además, `SpecialtyEnum` gana `GOGO` (compartido con los perfiles personales).
+
+### Horario: dos formas de indicarlo
+
+Se guarda siempre como una lista de `sessions` (un día con su horario). El cliente puede enviarlo de dos formas:
+
+| `sameHoursEveryDay` | El cliente envía                                | El backend guarda                                                |
+| :------------------ | :---------------------------------------------- | :--------------------------------------------------------------- |
+| `true`              | `startDate`, `endDate`, `startTime`, `endTime`  | Una sesión por cada día del rango, todas con el mismo horario    |
+| `false`             | `sessions: [{ date, startTime, endTime }, ...]` | Las sesiones tal cual (pueden ser días sueltos, no consecutivos) |
+
+`startDate` / `endDate` se derivan siempre de las sesiones, para poder buscar y ordenar ofertas por fecha. `sameHoursEveryDay` se guarda para que el cliente sepa qué formulario mostrar al editar.
+
+### Publicación y caducidad
+
+Las ofertas **se publican al crearlas** (sin borradores). Una oferta publicada aparece en el listado público durante **14 días** (`JOB_OFFER_PUBLICATION_DAYS`), que es el plazo para postularse. Si el trabajo empieza antes, deja de ser pública ese día.
+
+| Fecha                          | Quién la ve                                                       |
+| :----------------------------- | :---------------------------------------------------------------- |
+| Antes de `expiresAt`           | Todo el mundo (listado público) y se puede postular               |
+| Desde `expiresAt`              | Solo quien la publicó y quienes ya se postularon                  |
+
+- `expiresAt` lo calcula el backend al publicar y al renovar; el cliente no lo envía. Sustituye a la antigua fecha límite de candidaturas.
+- **No hay estado `EXPIRED` ni tareas programadas:** el listado público filtra `status: PUBLISHED` y `expiresAt > ahora`, así que una oferta caduca sola, sin depender de un proceso que la actualice.
+- La duración del **trabajo** (las sesiones) es libre: 2 días, una semana o un mes. No tiene relación con la duración de la publicación.
+
+### 🔒 Inmutabilidad: las ofertas no se editan
+
+Una vez creada, **ningún dato de la oferta se puede modificar** (título, pago, horario, beneficios...). Es una garantía para los artistas: si alguien se postula a un trabajo de 100 €, quien publica no puede bajarlo después a 80 € y dejarle sin forma de reclamar. Si quien publica quiere cambiar algo, elimina la oferta y crea otra.
+
+- **No existe endpoint de edición.** `JobOfferEntity` no tiene métodos que cambien el contenido: solo `renew()` y `cancel()`.
+- **Solo cambian 4 campos de control:** `status`, `expiresAt`, `renewedAt` y `cancelledAt`. El repositorio tiene métodos específicos para ellos (`$set` de esos campos), nunca un `update` genérico.
+- **Defensa en profundidad en el schema:** los campos de contenido llevan `immutable: true`, y unos hooks rechazan cualquier cambio fuera de los campos de control (`JOB_OFFER_MUTABLE_FIELDS`), tanto en `save()` como en `updateOne` / `updateMany` / `findOneAndUpdate`, incluidos los paths anidados (ej. `positions.0.pay.amount`). `immutable` por sí solo no protege los paths anidados.
+
+### Renovar una oferta
+
+`POST /job-offers/:id/renew`: vuelve a dar **14 días** de publicación a la misma oferta, sin duplicarla, así que conserva sus postulaciones y vuelve a salir en el listado.
+
+- Solo quien la publicó, y solo si está `PUBLISHED` y el trabajo **aún no ha empezado** (si no, 409).
+- `expiresAt` = hoy + 14 días, sin pasar del primer día de trabajo; `renewedAt` = hoy. **No cambia nada más.**
+- Se puede renovar cuantas veces haga falta.
+
+### Eliminar una oferta
+
+`DELETE /job-offers/:id`: la oferta **no se borra de la base de datos**, pasa a `CANCELLED` (`cancelledAt` = ahora).
+
+- Desaparece del listado público y no admite nuevas postulaciones ni renovaciones.
+- Quienes ya se postularon **la siguen viendo, marcada como cancelada y con todos sus datos originales**: si se borrara de verdad, el artista perdería la prueba de lo que se le ofreció.
+- Solo quien la publicó puede eliminarla.
+- El schema bloquea `deleteOne`, `deleteMany`, `findOneAndDelete`, `replaceOne` y `findOneAndReplace`: con Mongoose no se puede borrar ni reemplazar una oferta.
+
+### Reglas de integridad
+
+| Bloque         | Regla                                                                                                                                  |
+| :------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
+| Body           | `publisher`, `status`, `publishedAt`, `expiresAt`, `renewedAt`, `cancelledAt`, `createdAt` y `updatedAt` **no se envían**              |
+| `schedule`     | Con `sameHoursEveryDay: true` solo rango + horas; con `false` solo `sessions`. Nunca ambos                                             |
+| `schedule`     | Fechas `YYYY-MM-DD`, horas `HH:mm`, `endDate >= startDate`, un día por sesión, `startTime != endTime`, sin máximo de días, no en el pasado |
+| `positions`    | De 1 a 10 puestos; `quantity` entero >= 1 (sin máximo); `danceStyles` sin repetir (vacío = cualquier estilo)                          |
+| `Money`        | `amount` en céntimos, entero y > 0 (no hay ofertas gratuitas); `currency` solo `EUR`                                                   |
+| `benefits`     | `mealsAllowance` (`amount` + `unit`) obligatorio con `meals: ALLOWANCE` y `null` en otro caso; `maxFuelAllowance` es `null` o > 0     |
+| `benefits`     | `costume.dressCode` es `null` si `provided: true`; opcional si `provided: false`                                                       |
+| Publicación    | `expiresAt` = publicación (o renovación) + 14 días, o el primer día de trabajo si llega antes                                         |
+| Contenido      | **Inmutable** una vez creada: solo cambian `status`, `expiresAt`, `renewedAt` y `cancelledAt`                                          |
+
+### Ejemplos
+
+Los tres son el body de `POST /job-offers` (el publicador sale del perfil activo de quien lo envía):
+
+| Caso                        | Publica                      | Horario                             | Puestos                                   | Beneficios                                          |
+| :-------------------------- | :--------------------------- | :---------------------------------- | :---------------------------------------- | :-------------------------------------------------- |
+| 1. Tetería en Madrid        | Empresa (la tetería)         | 1 noche, cruza la medianoche        | 1 gogó, cualquier estilo, 90 €            | Vestuario aportado; nada más                        |
+| 2. Gogós en Soria           | Perfil personal (otra gogó)  | 3 noches, mismo horario             | 1 gogó de twerk, 240 €                    | Alojamiento, dietas de 30 € en total, dress code    |
+| 3. Festival en Valencia     | Empresa (el festival)        | 4 días sueltos, horarios distintos  | 2 bailarinas + 1 coreógrafa + 1 instructora | Gasolina hasta 60 €, alojamiento, dietas de 15 €/día, vestuario |
+
+<details>
+<summary>Caso 1 · Tetería en Madrid (1 noche, cruza la medianoche)</summary>
+
+```json
+{
+  "title": "Gogó para noche de sábado en tetería",
+  "description": "Animación en la zona central del local durante la sesión del DJ residente.",
+  "requirements": null,
+  "venueType": "HOOKAH_LOUNGE",
+  "venueName": "Tetería Al-Ándalus",
+  "address": {
+    "country": "ES",
+    "city": "Madrid",
+    "postalCode": "28013",
+    "street": "Calle de la Montera 10"
+  },
+  "schedule": {
+    "timezone": "Europe/Madrid",
+    "sameHoursEveryDay": true,
+    "startDate": "2026-12-12",
+    "endDate": "2026-12-12",
+    "startTime": "23:30",
+    "endTime": "02:30"
+  },
+  "positions": [
+    {
+      "specialty": "GOGO",
+      "danceStyles": [],
+      "quantity": 1,
+      "pay": {
+        "amount": 9000,
+        "currency": "EUR"
+      }
+    }
+  ],
+  "benefits": {
+    "maxFuelAllowance": null,
+    "accommodation": false,
+    "meals": "NONE",
+    "mealsAllowance": null,
+    "costume": {
+      "provided": true,
+      "dressCode": null
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary>Caso 2 · Gogós en Soria (3 noches con el mismo horario)</summary>
+
+```json
+{
+  "title": "Busco 1 gogó de twerk para fin de semana en Soria",
+  "description": "Me han contratado para un fin de semana en Soria y necesito una compañera. Salimos juntas desde Madrid.",
+  "requirements": "Experiencia previa como gogó en discoteca.",
+  "venueType": "NIGHTCLUB",
+  "venueName": "Sala Numancia",
+  "address": {
+    "country": "ES",
+    "city": "Soria",
+    "postalCode": "42001",
+    "street": "Calle Collado 5"
+  },
+  "schedule": {
+    "timezone": "Europe/Madrid",
+    "sameHoursEveryDay": true,
+    "startDate": "2026-12-04",
+    "endDate": "2026-12-06",
+    "startTime": "03:00",
+    "endTime": "05:00"
+  },
+  "positions": [
+    {
+      "specialty": "GOGO",
+      "danceStyles": [
+        "TWERK"
+      ],
+      "quantity": 1,
+      "pay": {
+        "amount": 24000,
+        "currency": "EUR"
+      }
+    }
+  ],
+  "benefits": {
+    "maxFuelAllowance": null,
+    "accommodation": true,
+    "meals": "ALLOWANCE",
+    "mealsAllowance": {
+      "amount": {
+        "amount": 3000,
+        "currency": "EUR"
+      },
+      "unit": "TOTAL"
+    },
+    "costume": {
+      "provided": false,
+      "dressCode": "Conjunto negro de dos piezas y tacones"
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+<summary>Caso 3 · Festival en Valencia (días sueltos con horarios distintos)</summary>
+
+```json
+{
+  "title": "Equipo de baile para festival urbano en Valencia",
+  "description": "Buscamos bailarinas, una coreógrafa y una instructora para los pases del escenario principal y los talleres del festival.",
+  "requirements": "Disponibilidad para un ensayo previo el viernes por la mañana.",
+  "venueType": "FESTIVAL",
+  "venueName": "Valencia Urban Fest",
+  "address": {
+    "country": "ES",
+    "city": "Valencia",
+    "postalCode": "46013",
+    "street": "Av. del Professor López Piñero 7"
+  },
+  "schedule": {
+    "timezone": "Europe/Madrid",
+    "sameHoursEveryDay": false,
+    "sessions": [
+      {
+        "date": "2026-12-18",
+        "startTime": "10:00",
+        "endTime": "14:00"
+      },
+      {
+        "date": "2026-12-19",
+        "startTime": "18:00",
+        "endTime": "23:30"
+      },
+      {
+        "date": "2026-12-20",
+        "startTime": "22:00",
+        "endTime": "01:00"
+      },
+      {
+        "date": "2026-12-27",
+        "startTime": "17:00",
+        "endTime": "20:00"
+      }
+    ]
+  },
+  "positions": [
+    {
+      "specialty": "DANCER",
+      "danceStyles": [
+        "HEELS",
+        "URBAN"
+      ],
+      "quantity": 2,
+      "pay": {
+        "amount": 30000,
+        "currency": "EUR"
+      }
+    },
+    {
+      "specialty": "CHOREOGRAPHER",
+      "danceStyles": [
+        "URBAN",
+        "HIP_HOP"
+      ],
+      "quantity": 1,
+      "pay": {
+        "amount": 50000,
+        "currency": "EUR"
+      }
+    },
+    {
+      "specialty": "INSTRUCTOR",
+      "danceStyles": [
+        "SALSA",
+        "BACHATA"
+      ],
+      "quantity": 1,
+      "pay": {
+        "amount": 25000,
+        "currency": "EUR"
+      }
+    }
+  ],
+  "benefits": {
+    "maxFuelAllowance": {
+      "amount": 6000,
+      "currency": "EUR"
+    },
+    "accommodation": true,
+    "meals": "ALLOWANCE",
+    "mealsAllowance": {
+      "amount": {
+        "amount": 1500,
+        "currency": "EUR"
+      },
+      "unit": "PER_DAY"
+    },
+    "costume": {
+      "provided": true,
+      "dressCode": null
+    }
+  }
+}
+```
+
+</details>
+
+### Decisiones de diseño
+
+- **Publicador = perfil activo:** el body no lo incluye. Al crear la oferta se toma de `activeProfileType` / `activeBusinessProfileId` del usuario autenticado, así que no se puede publicar en nombre de una empresa ajena. **Cualquier perfil puede publicar**: un perfil personal que consigue un trabajo fuera de la app puede buscar al resto del equipo.
+- **Dirección propia de la oferta:** reutiliza `AddressSchema`. El trabajo puede estar lejos de la dirección del publicador.
+- **Pago fijo por persona y por puesto:** cada puesto indica cuánto cobra cada persona por todo el trabajo, sin unidades (ni por hora ni por sesión). Una misma oferta puede pedir perfiles distintos con pagos distintos.
+- **Gasolina = máximo por conductor:** solo cobran la gasolina las personas que conducen hasta el trabajo, así que `maxFuelAllowance` indica cuánto se paga como máximo a cada una. Es la única opción de desplazamiento del MVP.
+- **Dietas por día o en total:** `mealsAllowance.unit` indica si el importe es por cada día trabajado (`PER_DAY`) o por todo el trabajo (`TOTAL`), siempre por persona.
+- **Vestuario:** `costume.provided` indica si lo aporta quien publica. Si no, `costume.dressCode` describe el vestuario que debe conseguir cada persona (opcional: puede no haber ninguno específico).
+- **Importes en céntimos (enteros):** evita los errores de redondeo de los decimales en JavaScript.
+- **`venueType` separado de `BusinessTypeEnum`:** el lugar del trabajo no tiene por qué coincidir con el tipo de empresa que publica (ej. una agencia que contrata para una discoteca).
+- **Reutiliza los enums de `users`** (`SpecialtyEnum`, `DanceStyleEnum`) para que las ofertas se puedan cruzar con los perfiles de los artistas.
+- **Ofertas inmutables:** se priorizan los artistas. Solo se renuevan o se eliminan; para cambiar algo, se elimina y se crea otra.
+- **Eliminar = cancelar:** la oferta se conserva como `CANCELLED` para que quienes se postularon mantengan la prueba de lo ofrecido.
+- **Sin borradores:** se publica al crearla (`status: PUBLISHED`).
+- **Caducidad calculada, no almacenada como estado:** `expiresAt` se fija al publicar y el listado filtra por fecha, sin estado `EXPIRED`.
+- **Fuera del MVP:** otras opciones de transporte (vehículo propio, pago por conducir, billete), la ubicación requerida de los candidatos y las candidaturas (`job_applications`, que irán en su propia colección).

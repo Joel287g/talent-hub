@@ -2,4 +2,5 @@ export enum SpecialtyEnum {
   DANCER = 'DANCER',
   INSTRUCTOR = 'INSTRUCTOR',
   CHOREOGRAPHER = 'CHOREOGRAPHER',
+  GOGO = 'GOGO',
 }

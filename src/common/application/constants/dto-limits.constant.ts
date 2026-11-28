@@ -7,8 +7,10 @@ export const TEXT_MAX_LENGTH = {
   ID: 64, //* Identificadores internos (ej. id de una empresa del usuario)
   EMAIL: 254, //* Máximo de una dirección de correo (RFC 5321)
   NAME: 100,
+  TITLE: 100,
   ALIAS: 50,
   HEADLINE: 150,
+  DRESS_CODE: 150,
   LONG_TEXT: 1000,
   CITY: 100,
   STREET: 150,

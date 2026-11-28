@@ -16,6 +16,7 @@ import { MiddlewaresModule } from '@common/infrastructure/middlewares.module';
 //* Modules
 import { AuthModule } from '@auth/auth.module';
 import { UsersModule } from '@users/users.module';
+import { JobsModule } from '@jobs/jobs.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { UsersModule } from '@users/users.module';
     //* MODULES
     AuthModule,
     UsersModule,
+    JobsModule,
   ],
   controllers: [],
   providers: [],

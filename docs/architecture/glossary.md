@@ -18,6 +18,7 @@ Este glosario define los conceptos clave, patrones y terminología utilizados en
 
 ## B
 
+- **Borrado Lógico (Soft Delete):** Eliminar un registro marcándolo con un estado en lugar de borrar el documento. Las ofertas de empleo eliminadas pasan a `CANCELLED` (`cancelledAt`) para que quienes se postularon conserven la prueba de lo que se les ofreció; el schema bloquea los borrados físicos.
 - **BaseException:** Clase base de error que hereda nativamente de `Error` en JavaScript. Mantiene la capa de Dominio 100% pura y agnóstica a NestJS o protocolos HTTP, encapsulando el `statusCode`, `code`, `cause` y `metadata`.
 
 ---

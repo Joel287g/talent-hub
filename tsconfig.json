@@ -17,7 +17,8 @@
       "@configuration/*": ["./src/configuration/*"],
       "@logger/*": ["./src/logger/*"],
       "@sniffer/*": ["./src/sniffer/*"],
-      "@users/*": ["./src/users/*"]
+      "@users/*": ["./src/users/*"],
+      "@jobs/*": ["./src/jobs/*"]
     },
     "incremental": true,
     "skipLibCheck": true,

@@ -42,6 +42,7 @@ src/
 ├── auth/                # Autenticación JWT (Passport strategy y guard global)
 ├── common/              # Elementos transversales (Dominio e Infraestructura compartida)
 ├── configuration/       # Configuración global del sistema
+├── jobs/                # Módulo de ofertas de empleo (en construcción)
 ├── logger/              # Módulo centralizado de trazabilidad y consola
 ├── sniffer/             # Módulo de auditoría y telemetría de red HTTP
 ├── users/               # Módulo de usuarios (Dominio, Aplicación, Infraestructura)
