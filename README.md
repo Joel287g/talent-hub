@@ -43,6 +43,7 @@ src/
 ├── common/              # Elementos transversales (Dominio e Infraestructura compartida)
 ├── configuration/       # Configuración global del sistema
 ├── jobs/                # Módulo de ofertas de empleo (Dominio, Aplicación, Infraestructura)
+├── job-templates/       # Módulo de plantillas de ofertas (en construcción)
 ├── logger/              # Módulo centralizado de trazabilidad y consola
 ├── sniffer/             # Módulo de auditoría y telemetría de red HTTP
 ├── users/               # Módulo de usuarios (Dominio, Aplicación, Infraestructura)

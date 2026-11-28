@@ -18,7 +18,8 @@
       "@logger/*": ["./src/logger/*"],
       "@sniffer/*": ["./src/sniffer/*"],
       "@users/*": ["./src/users/*"],
-      "@jobs/*": ["./src/jobs/*"]
+      "@jobs/*": ["./src/jobs/*"],
+      "@job-templates/*": ["./src/job-templates/*"]
     },
     "incremental": true,
     "skipLibCheck": true,

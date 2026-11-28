@@ -575,3 +575,109 @@ Los tres son el body de `POST /job-offers` (el publicador sale del perfil activo
 - **Sin borradores:** se publica al crearla (`status: PUBLISHED`).
 - **Caducidad calculada, no almacenada como estado:** `expiresAt` se fija al publicar y el listado filtra por fecha, sin estado `EXPIRED`.
 - **Fuera del MVP:** otras opciones de transporte (vehículo propio, pago por conducir, billete), la ubicación requerida de los candidatos y las candidaturas (`job_applications`, que irán en su propia colección).
+
+---
+
+## 3. Job Templates — 🚧 En construcción (schemas implementados)
+
+Plantillas de ofertas: datos que un perfil reutiliza para **precargar el formulario** de una oferta nueva (ej. una discoteca que busca gogós cada semana). La oferta se sigue creando con `POST /job-offers`, así que mantiene todas sus reglas: validación, inmutabilidad y caducidad.
+
+> Módulo propio (`src/job-templates`, alias `@job-templates`), colección `job_templates`. Schemas en `src/job-templates/infrastructure/persistence/schemas/` (`JobTemplates`, `TemplateOwner`, `TemplateSchedule`, `TemplatePosition`, `TemplateBenefits`, `TemplateMealsAllowance`, `TemplateCostume`). Pendiente: dominio, aplicación, repositorio, controlador y endpoints.
+
+```mermaid
+erDiagram
+    USERS ||--o{ JOB_TEMPLATES : "Cada perfil (personal o cada empresa) tiene sus plantillas (0..20)"
+    JOB_TEMPLATES ||--|| TEMPLATE_OWNER : "Perfil dueño (1..1)"
+    JOB_TEMPLATES ||--o| ADDRESS : "Dónde se trabaja (0..1)"
+    JOB_TEMPLATES ||--o| TEMPLATE_SCHEDULE : "Horario habitual, sin fechas (0..1)"
+    JOB_TEMPLATES ||--o{ TEMPLATE_POSITIONS : "Puestos (0..10)"
+    JOB_TEMPLATES ||--o| TEMPLATE_BENEFITS : "Beneficios (0..1)"
+    TEMPLATE_BENEFITS ||--o| TEMPLATE_MEALS_ALLOWANCE : "Dietas en dinero (0..1)"
+    TEMPLATE_BENEFITS ||--|| TEMPLATE_COSTUME : "Vestuario (1..1)"
+
+    JOB_TEMPLATES {
+        ObjectId _id PK
+        TemplateOwner owner "userId + perfil dueño (inmutable)"
+        string name UK "Nombre interno (máx. 100), único por perfil sin distinguir mayúsculas ni tildes"
+
+        string title "Opcional (máx. 100)"
+        string description "Opcional (máx. 1000)"
+        string requirements "Opcional (máx. 1000)"
+        VenueTypeEnum venueType "Opcional"
+        string venueName "Opcional (máx. 100)"
+        Address address "Opcional, completa"
+
+        TemplateSchedule schedule "Opcional: zona horaria y horas, sin fechas"
+        Array~TemplatePosition~ positions "0..10, cada puesto completo"
+        TemplateBenefits benefits "Opcional, completos"
+
+        Date createdAt
+        Date updatedAt
+    }
+
+    TEMPLATE_OWNER {
+        ObjectId userId FK "users._id"
+        ProfileTypeEnum profileType "PERSONAL | BUSINESS"
+        ObjectId businessProfileId FK "users.businessProfiles._id (solo BUSINESS)"
+    }
+
+    TEMPLATE_SCHEDULE {
+        string timezone "IANA (ej. Europe/Madrid)"
+        string startTime "HH:mm (opcional, junto a endTime)"
+        string endTime "HH:mm; si es menor que startTime, termina al día siguiente"
+    }
+
+    TEMPLATE_POSITIONS {
+        SpecialtyEnum specialty "DANCER | INSTRUCTOR | CHOREOGRAPHER | GOGO"
+        Array~DanceStyleEnum~ danceStyles "Vacío = cualquier estilo"
+        number quantity "Entero >= 1"
+        Money pay "Céntimos, > 0"
+    }
+
+    TEMPLATE_BENEFITS {
+        Money maxFuelAllowance "Opcional"
+        boolean accommodation
+        MealsEnum meals "NONE | ALLOWANCE | PROVIDED"
+        TemplateMealsAllowance mealsAllowance "Solo ALLOWANCE"
+        TemplateCostume costume "provided + dressCode"
+    }
+```
+
+### Reglas
+
+| Regla | Detalle |
+| :---- | :------ |
+| **Visibilidad por perfil** | Cada plantilla pertenece a un perfil concreto (`owner` = perfil activo al crearla). Solo la ve, edita o borra ese perfil: el perfil personal no ve las de sus empresas, ni una empresa las de otra, aunque sean del mismo usuario. Otro perfil recibe **404**, como si no existiera |
+| **A medias** | Solo `name` es obligatorio. Lo que se informe debe ser válido: un puesto, la dirección o los beneficios van **completos** y con las mismas reglas que en una oferta (reutiliza `JobPositionEntity`, `JobBenefitsEntity`, `MoneyEntity` y sus DTOs) |
+| **Sin fechas** | `schedule` guarda la zona horaria y, opcionalmente, `startTime` + `endTime` (los dos o ninguno, distintos). Las fechas se eligen al publicar |
+| **Editable** | `PATCH` parcial: omitido = sin cambios, `null` = se borra (salvo `name`). `owner` no cambia nunca |
+| **Borrado físico** | Una plantilla no es pública ni tiene postulaciones: `DELETE` la borra de verdad |
+| **Nombre único por perfil** | Sin distinguir mayúsculas ni tildes (collation `es`, strength 1). Se consulta antes de guardar (**409**); el índice único es la última defensa |
+| **Límite** | Máximo `JOB_TEMPLATE_RULES.MAX_TEMPLATES_PER_PROFILE` (20) por perfil (**409** al superarlo) |
+
+### Guardar una oferta como plantilla
+
+`POST /job-templates/from-offer/:offerId` (con `name` en el body) copia el contenido de una oferta propia **del mismo perfil activo** que la publicó:
+
+- Copia título, descripción, requisitos, lugar, dirección, puestos (sin sus `_id`) y beneficios.
+- Del horario solo copia `timezone` y, si la oferta usó `sameHoursEveryDay: true`, el `startTime` / `endTime` de sus sesiones. Las fechas nunca.
+- Sirve con cualquier oferta propia, aunque esté caducada o cancelada.
+- El módulo lee la oferta con el puerto `JOB_OFFERS_REPOSITORY`, que exportará el `JobsModule`.
+
+### Endpoints previstos
+
+| Ruta | Qué hace |
+| :--- | :------- |
+| `POST /job-templates` | Crea una plantilla con el perfil activo |
+| `POST /job-templates/from-offer/:offerId` | Crea una plantilla a partir de una oferta propia |
+| `GET /job-templates` | Plantillas del perfil activo (paginadas, la última editada primero) |
+| `GET /job-templates/:id` | Detalle, para precargar el formulario |
+| `PATCH /job-templates/:id` | Edición parcial |
+| `DELETE /job-templates/:id` | Borrado físico |
+
+### Decisiones de diseño
+
+- **Módulo independiente de `jobs`:** `job-templates` importa el dominio y la aplicación de `jobs` (entidades, enums, reglas y DTOs de puestos y beneficios), nunca su infraestructura. `jobs` no conoce las plantillas.
+- **Schemas propios:** las reglas de persistencia son las contrarias a las de una oferta (campos opcionales, editable, borrado físico), así que no se reutilizan los schemas de `jobs`.
+- **El dueño sale del perfil activo** (`PublisherEntity.fromActiveProfile`), igual que el publicador de una oferta. Para usar las plantillas de otra empresa, antes se cambia el perfil activo.
+- **No publica sola:** la plantilla solo agiliza el formulario; publicar sigue siendo manual.

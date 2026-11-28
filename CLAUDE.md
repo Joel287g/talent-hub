@@ -2,7 +2,7 @@
 
 Plataforma centralizada para conectar talento artístico (bailarines, coreógrafos, instructores) con academias, compañías y empresas mediante ofertas de empleo. Backend en **NestJS 12 + MongoDB (Mongoose 9)**, Node `>= 26.8`, construido bajo una **Arquitectura Hexagonal estricta** y principios de **DDD**.
 
-Módulos actuales en `src/`: `auth` (JWT + Passport), `common` (transversal), `configuration`, `jobs` (ofertas de empleo), `logger`, `sniffer` (telemetría HTTP) y `users`. Alias absolutos: `@auth`, `@common`, `@configuration`, `@jobs`, `@logger`, `@sniffer`, `@users`.
+Módulos actuales en `src/`: `auth` (JWT + Passport), `common` (transversal), `configuration`, `jobs` (ofertas de empleo), `job-templates` (plantillas de ofertas, en construcción), `logger`, `sniffer` (telemetría HTTP) y `users`. Alias absolutos: `@auth`, `@common`, `@configuration`, `@jobs`, `@job-templates`, `@logger`, `@sniffer`, `@users`.
 
 ---
 
