@@ -578,11 +578,11 @@ Los tres son el body de `POST /job-offers` (el publicador sale del perfil activo
 
 ---
 
-## 3. Job Templates — 🚧 En construcción (schemas implementados)
+## 3. Job Templates — 🚧 En construcción (schemas y dominio implementados)
 
 Plantillas de ofertas: datos que un perfil reutiliza para **precargar el formulario** de una oferta nueva (ej. una discoteca que busca gogós cada semana). La oferta se sigue creando con `POST /job-offers`, así que mantiene todas sus reglas: validación, inmutabilidad y caducidad.
 
-> Módulo propio (`src/job-templates`, alias `@job-templates`), colección `job_templates`. Schemas en `src/job-templates/infrastructure/persistence/schemas/` (`JobTemplates`, `TemplateOwner`, `TemplateSchedule`, `TemplatePosition`, `TemplateBenefits`, `TemplateMealsAllowance`, `TemplateCostume`). Pendiente: dominio, aplicación, repositorio, controlador y endpoints.
+> Módulo propio (`src/job-templates`, alias `@job-templates`), colección `job_templates`. Schemas en `src/job-templates/infrastructure/persistence/schemas/` (`JobTemplates`, `TemplateOwner`, `TemplateSchedule`, `TemplatePosition`, `TemplateBenefits`, `TemplateMealsAllowance`, `TemplateCostume`). Dominio en `src/job-templates/domain/` (ver «Dominio» más abajo). Pendiente: aplicación, repositorio, controlador y endpoints.
 
 ```mermaid
 erDiagram
@@ -654,6 +654,36 @@ erDiagram
 | **Borrado físico** | Una plantilla no es pública ni tiene postulaciones: `DELETE` la borra de verdad |
 | **Nombre único por perfil** | Sin distinguir mayúsculas ni tildes (collation `es`, strength 1). Se consulta antes de guardar (**409**); el índice único es la última defensa |
 | **Límite** | Máximo `JOB_TEMPLATE_RULES.MAX_TEMPLATES_PER_PROFILE` (20) por perfil (**409** al superarlo) |
+
+### 🧩 Dominio (`src/job-templates/domain/`)
+
+| Elemento | Responsabilidad |
+| :------- | :-------------- |
+| `JobTemplateEntity` | Raíz del agregado. `create(body, owner, ownerTemplates, now)` y `fromJobOffer(offer, name, owner, ownerTemplates, now)` comprueban el límite y validan lo informado. `update(changes, now)` edita en parcial; `isOwnedBy(owner)` |
+| `TemplateOwnerEntity` | `fromActiveProfile(user)` reutiliza `PublisherEntity.fromActiveProfile` (404 si el perfil activo no existe). `isSameProfile(other)` compara usuario, tipo y empresa; sirve también con el publicador de una oferta |
+| `TemplateScheduleEntity` | Zona horaria IANA y horas opcionales (juntas, `HH:mm`, distintas). `fromJobSchedule(schedule)` copia la zona y, solo con `sameHoursEveryDay`, las horas |
+| Reutilizado de `jobs` | `JobPositionEntity`, `JobBenefitsEntity` (con `MealsAllowanceEntity` y `CostumeEntity`), `JOB_OFFER_RULES.MAX_POSITIONS`, `isTimeZone` / `isLocalTime` y `JobErrors` para puestos y ofertas |
+| `JobTemplateErrors` | Catálogo `TEMPLATE-*` (`src/job-templates/domain/exceptions/`) |
+| `JOB_TEMPLATES_REPOSITORY` | Puerto: `findById`, `findByOwner`, `countByOwner`, `findByName` (collation del índice único), `create`, `update` (`$set` del contenido, nunca `owner`), `delete` (físico), `exists` |
+
+- **Límite en la entidad:** el caso de uso cuenta las plantillas del perfil (`countByOwner`) y se lo pasa a `create` / `fromJobOffer`, que lanzan el 409.
+- **Edición atómica:** `update()` valida todos los cambios antes de aplicar ninguno, así que un campo inválido no deja la plantilla a medio cambiar.
+- **Puestos sin id:** al copiar una oferta, los puestos pierden su id; cada oferta creada desde la plantilla genera los suyos.
+
+| Situación | Respuesta | Código |
+| :-------- | :-------- | :----- |
+| Perfil activo inexistente | **404** `USER-PERSONAL_PROFILE_NOT_FOUND` / `USER-BUSINESS_PROFILE_NOT_FOUND` | `JOBS-DOM-ENT-PUBL-001` / `002` |
+| El perfil ya tiene 20 plantillas (crear / desde oferta) | **409** `TEMPLATE-LIMIT_REACHED` | `JOB_TEMP-DOM-ENT-JOB_TEMP-001` / `008` |
+| Nombre vacío (crear / editar / desde oferta) | **400** `TEMPLATE-INVALID_NAME` | `JOB_TEMP-DOM-ENT-JOB_TEMP-002` / `004` / `009` |
+| Edición sin ningún campo | **400** `TEMPLATE-NOTHING_TO_UPDATE` | `JOB_TEMP-DOM-ENT-JOB_TEMP-003` |
+| Más de 10 puestos (editar / crear) | **400** `JOB-INVALID_POSITIONS` | `JOB_TEMP-DOM-ENT-JOB_TEMP-005` / `006` |
+| La oferta no la publicó ese mismo perfil | **404** `JOB-NOT_FOUND` | `JOB_TEMP-DOM-ENT-JOB_TEMP-007` |
+| Zona horaria no IANA | **400** `TEMPLATE-INVALID_SCHEDULE` | `JOB_TEMP-DOM-ENT-TEMP_SCHE-001` |
+| Solo una de las dos horas | **400** `TEMPLATE-INVALID_SCHEDULE` | `JOB_TEMP-DOM-ENT-TEMP_SCHE-002` |
+| Hora mal formada o `startTime == endTime` | **400** `TEMPLATE-INVALID_SCHEDULE` | `JOB_TEMP-DOM-ENT-TEMP_SCHE-003` |
+| Puesto, importe o beneficios inválidos | **400** (reglas de `jobs`) | `JOBS-DOM-ENT-JOB_POSI-*`, `COMM-DOM-ENT-MONE-001`, `JOBS-DOM-ENT-JOB_BENE-001`, `JOBS-DOM-ENT-COST-001` |
+
+> Pendiente para la aplicación: **404** `TEMPLATE-NOT_FOUND` (inexistente o de otro perfil) y **409** `TEMPLATE-NAME_ALREADY_EXISTS` (consulta previa con `findByName`).
 
 ### Guardar una oferta como plantilla
 
