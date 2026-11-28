@@ -154,4 +154,4 @@ Edición parcial con `UpdateUserDto`: solo `name` y `lastName`. Si se omiten no 
 
 ---
 
-**Main menu:** [README.md](../../README.md) || **Previous:** [Autenticación (JWT + Passport)](./authentication.md) || **Next:** [Diagramas ER](../architecture/entity-relationship-diagram.md)
+**Main menu:** [README.md](../../README.md) || **Previous:** [Autenticación (JWT + Passport)](./authentication.md) || **Next:** [Ofertas de Empleo](./job-offers.md)

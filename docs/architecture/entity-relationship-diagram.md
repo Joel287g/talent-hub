@@ -110,11 +110,11 @@ erDiagram
 
 ---
 
-## 2. Job Offers — 🚧 En construcción (schemas, dominio y aplicación implementados)
+## 2. Job Offers
 
 Colección propia (`job_offers`), no embebida en `users`: las ofertas se buscan y listan por sí mismas (ciudad, fechas, especialidad...), y un usuario puede publicar muchas.
 
-> Schemas en `src/jobs/infrastructure/persistence/schemas/` (`JobOffers`, `Publisher`, `JobSchedule`, `JobSession`, `JobPosition`, `JobBenefits`, `MealsAllowance`, `Costume`) y `MoneySchema` en `@common/infrastructure/persistence/schemas`. Dominio en `src/jobs/domain/` (ver «Dominio» más abajo) y aplicación en `src/jobs/application/` (ver «Aplicación»). Pendiente: mapper, repositorio de Mongo, controlador y endpoints.
+> Schemas en `src/jobs/infrastructure/persistence/schemas/` (`JobOffers`, `Publisher`, `JobSchedule`, `JobSession`, `JobPosition`, `JobBenefits`, `MealsAllowance`, `Costume`) y `MoneySchema` en `@common/infrastructure/persistence/schemas`. Dominio en `src/jobs/domain/` (ver «Dominio» más abajo) y aplicación en `src/jobs/application/` (ver «Aplicación»). Endpoints, respuestas y errores HTTP en la [Guía de Ofertas de Empleo](../guides/job-offers.md).
 
 ```mermaid
 erDiagram

@@ -3,11 +3,25 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 //? Imports de usuario
-import { JobOffers, JobOffersSchema } from '@jobs/infrastructure/persistence/schemas';
+import { JOB_OFFERS_REPOSITORY } from '@jobs/domain/repositories';
 
-//TODO: Registrar el repositorio (JOB_OFFERS_REPOSITORY), los casos de uso de `@jobs/application/use-cases`
-//TODO: y el controlador. Los casos de uso no se registran hasta que exista el adaptador de Mongo que inyectan
+import { JobOffers, JobOffersSchema } from '@jobs/infrastructure/persistence/schemas';
+import { MongoDBJobOffersRepository } from '@jobs/infrastructure/persistence';
+import { JobOffersController } from '@jobs/infrastructure/controllers';
+
+import * as jobsUseCases from '@jobs/application/use-cases';
+
 @Module({
   imports: [MongooseModule.forFeature([{ name: JobOffers.name, schema: JobOffersSchema }])],
+  controllers: [JobOffersController],
+  providers: [
+    //? Use cases
+    ...Object.values(jobsUseCases),
+
+    {
+      provide: JOB_OFFERS_REPOSITORY,
+      useClass: MongoDBJobOffersRepository,
+    },
+  ],
 })
 export class JobsModule {}

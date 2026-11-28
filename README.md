@@ -42,7 +42,7 @@ src/
 ├── auth/                # Autenticación JWT (Passport strategy y guard global)
 ├── common/              # Elementos transversales (Dominio e Infraestructura compartida)
 ├── configuration/       # Configuración global del sistema
-├── jobs/                # Módulo de ofertas de empleo (en construcción)
+├── jobs/                # Módulo de ofertas de empleo (Dominio, Aplicación, Infraestructura)
 ├── logger/              # Módulo centralizado de trazabilidad y consola
 ├── sniffer/             # Módulo de auditoría y telemetría de red HTTP
 ├── users/               # Módulo de usuarios (Dominio, Aplicación, Infraestructura)
@@ -58,6 +58,7 @@ Para profundizar en las decisiones técnicas y operativas, consulta las guías e
 - [Estándares de Código y Formato](./docs/architecture/code-standards.md)
 - [Autenticación (JWT + Passport)](./docs/guides/authentication.md)
 - [Perfiles de Usuario (Personal y Empresa)](./docs/guides/user-profiles.md)
+- [Ofertas de Empleo](./docs/guides/job-offers.md)
 - [Diagramas ER](./docs/architecture/entity-relationship-diagram.md)
 
 ## ⚙️ Guía de Inicio Rápido

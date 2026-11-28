@@ -26,6 +26,7 @@ Este glosario define los conceptos clave, patrones y terminología utilizados en
 
 ## C
 
+- **Caducidad (`expiresAt`):** Momento en que una oferta de empleo deja de aparecer en el listado público: 14 días después de publicarla o renovarla, o el inicio del trabajo si llega antes. No es un estado: el listado filtra `expiresAt > ahora` (ver [Ofertas de Empleo](../guides/job-offers.md)).
 - **Caso de Uso (Use Case / Interactor):** Clase que pertenece a la capa de Aplicación. Su única responsabilidad es orquestar un flujo específico del sistema. Recibe peticiones, delega validaciones a la Entidad y ordena al Repositorio guardar o buscar. **No contiene lógica de negocio pura.**
 - **Composition Root (Raíz de Composición):** Único punto del módulo (en NestJS, los archivos `*.module.ts`) autorizado para importar simultáneamente `domain`, `application` e `infrastructure` con el fin de ensamblar los tokens `Symbol` con sus adaptadores concretos.
 
@@ -106,6 +107,7 @@ Este glosario define los conceptos clave, patrones y terminología utilizados en
 
 ## P
 
+- **Publicador (Publisher):** Usuario y perfil (personal o una de sus empresas) con el que se publica una oferta de empleo. Sale siempre del **Perfil Activo** del usuario autenticado (`PublisherEntity.fromActiveProfile`), nunca del body, para que nadie publique en nombre de una empresa ajena.
 - **Perfil Activo (Active Profile):** Perfil con el que el usuario está operando en cada momento: su perfil personal o una de sus cuentas de empresa (`activeProfileType` + `activeBusinessProfileId`). Decide qué datos muestra el cliente y se cambia con `UserEntity.switchActiveProfile()` (ver [Perfiles de Usuario](../guides/user-profiles.md)).
 - **Primitive Obsession (Obsesión por Primitivos):** Antipatrón de diseño donde se utilizan tipos primitivos (`string`, `number`) para representar conceptos de negocio complejos (ej. usar un `string` para un UID en lugar de una clase propia).
 - **Proveedor de Identidad (Identity Provider):** Servicio externo que autentica al usuario y emite un token que lo identifica (en nuestro caso, Firebase Authentication). El dominio lo abstrae con el puerto `IdentityProvider` (`IDENTITY_PROVIDER`), que devuelve una `VerifiedIdentity` (`uid`, `email`, `emailVerified`, `provider`). Su adaptador es `FirebaseIdentityProvider`.
