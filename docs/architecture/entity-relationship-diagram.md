@@ -578,11 +578,11 @@ Los tres son el body de `POST /job-offers` (el publicador sale del perfil activo
 
 ---
 
-## 3. Job Templates — 🚧 En construcción (schemas y dominio implementados)
+## 3. Job Templates — 🚧 En construcción (schemas, dominio y aplicación implementados)
 
 Plantillas de ofertas: datos que un perfil reutiliza para **precargar el formulario** de una oferta nueva (ej. una discoteca que busca gogós cada semana). La oferta se sigue creando con `POST /job-offers`, así que mantiene todas sus reglas: validación, inmutabilidad y caducidad.
 
-> Módulo propio (`src/job-templates`, alias `@job-templates`), colección `job_templates`. Schemas en `src/job-templates/infrastructure/persistence/schemas/` (`JobTemplates`, `TemplateOwner`, `TemplateSchedule`, `TemplatePosition`, `TemplateBenefits`, `TemplateMealsAllowance`, `TemplateCostume`). Dominio en `src/job-templates/domain/` (ver «Dominio» más abajo). Pendiente: aplicación, repositorio, controlador y endpoints.
+> Módulo propio (`src/job-templates`, alias `@job-templates`), colección `job_templates`. Schemas en `src/job-templates/infrastructure/persistence/schemas/` (`JobTemplates`, `TemplateOwner`, `TemplateSchedule`, `TemplatePosition`, `TemplateBenefits`, `TemplateMealsAllowance`, `TemplateCostume`). Dominio en `src/job-templates/domain/` (ver «Dominio» más abajo) y aplicación en `src/job-templates/application/` (ver «Aplicación»). Pendiente: mapper, repositorio de Mongo, controlador y endpoints.
 
 ```mermaid
 erDiagram
@@ -683,7 +683,34 @@ erDiagram
 | Hora mal formada o `startTime == endTime` | **400** `TEMPLATE-INVALID_SCHEDULE` | `JOB_TEMP-DOM-ENT-TEMP_SCHE-003` |
 | Puesto, importe o beneficios inválidos | **400** (reglas de `jobs`) | `JOBS-DOM-ENT-JOB_POSI-*`, `COMM-DOM-ENT-MONE-001`, `JOBS-DOM-ENT-JOB_BENE-001`, `JOBS-DOM-ENT-COST-001` |
 
-> Pendiente para la aplicación: **404** `TEMPLATE-NOT_FOUND` (inexistente o de otro perfil) y **409** `TEMPLATE-NAME_ALREADY_EXISTS` (consulta previa con `findByName`).
+### ⚙️ Aplicación (`src/job-templates/application/`)
+
+**DTOs:** `JobTemplateContentDto` (clase base abstracta con todo el contenido opcional), `CreateJobTemplateDto` (`name` obligatorio), `UpdateJobTemplateDto` (`name` con `@IsOptionalNotNull()`), `CreateJobTemplateFromOfferDto` (solo `name`) y `CreateTemplateScheduleDto` (zona horaria + horas). El listado usa `PaginationDto`.
+
+- **Reutiliza los DTOs de `jobs`** (`CreateJobPositionDto`, `CreateJobBenefitsDto`) y `CreateAddressDto`: un puesto, unos beneficios o una dirección incompletos se rechazan con un **400** igual que en una oferta.
+- Los opcionales admiten `null`; los textos llevan `@Trim({ emptyToNull: true })`, así que un texto vacío equivale a no informarlo.
+- **Sin fechas:** `startDate`, `endDate` o `sessions` dentro de `schedule` no existen en el DTO, así que el `ValidationPipe` (`whitelist`) los descarta sin error, igual que el `owner` o el `id` del body.
+
+| Caso de uso | Qué hace | Errores |
+| :---------- | :------- | :------ |
+| `CheckJobTemplateNameUseCase` | `findByName` en el perfil; la propia plantilla no cuenta (`exceptId`) | 409 `TEMPLATE-NAME_ALREADY_EXISTS` (`JOB_TEMP-APP-USE-CHEC_JOB_TEMP_NAME-001`) |
+| `CreateJobTemplateUseCase` | `countByOwner` ➔ `JobTemplateEntity.create()` ➔ `create` | 409 límite; 400 reglas |
+| `CreateJobTemplateFromOfferUseCase` | Lee la oferta con `JOB_OFFERS_REPOSITORY` ➔ `countByOwner` ➔ `fromJobOffer()` ➔ `create` | 404 `JOB-NOT_FOUND` (`JOB_TEMP-APP-USE-CREA_JOB_TEMP_FROM_OFFE-001`); 404 de otro perfil; 409 límite |
+| `FindJobTemplateUseCase` | Por id, solo si `isOwnedBy(perfil activo)` | 404 `TEMPLATE-NOT_FOUND` (`JOB_TEMP-APP-USE-FIND_JOB_TEMP-001`), también si es de otro perfil |
+| `FindMyJobTemplatesUseCase` | `findByOwner` del perfil activo, paginado | 404 perfil activo |
+| `UpdateJobTemplateUseCase` | `update()` ➔ `update`; `null` si se borró entretanto | 404 `JOB_TEMP-APP-USE-UPDA_JOB_TEMP-001`; 400 |
+| `DeleteJobTemplateUseCase` | `delete` (físico); `false` si ya no existía | 404 `JOB_TEMP-APP-USE-DELE_JOB_TEMP-001` |
+
+| Servicio | Orquesta |
+| :------- | :------- |
+| `CreateJobTemplateService` | Dueño del perfil activo ➔ `CheckJobTemplateNameUseCase` ➔ `CreateJobTemplateUseCase` |
+| `CreateJobTemplateFromOfferService` | Dueño ➔ `CheckJobTemplateNameUseCase` ➔ `CreateJobTemplateFromOfferUseCase` |
+| `UpdateJobTemplateService` | `FindJobTemplateUseCase` ➔ si cambia `name`, `CheckJobTemplateNameUseCase` (sin contar la propia) ➔ `UpdateJobTemplateUseCase` |
+| `DeleteJobTemplateService` | `FindJobTemplateUseCase` ➔ `DeleteJobTemplateUseCase` |
+
+- El listado y el detalle tienen un solo caso de uso: el controlador los llamará directamente.
+- Cambiar solo las mayúsculas o tildes del propio nombre está permitido (`gogós sábado` ➔ `Gogós Sábado`).
+- //! El límite de 20 se comprueba con una consulta previa: dos altas simultáneas con 19 plantillas podrían dejar el perfil en 21. El índice único solo protege el nombre.
 
 ### Guardar una oferta como plantilla
 
