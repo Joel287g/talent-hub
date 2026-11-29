@@ -1,19 +1,30 @@
 //? Imports de codigo
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { isObjectIdOrHexString, Model, QueryFilter } from 'mongoose';
+import { isObjectIdOrHexString, Model, mongo, QueryFilter } from 'mongoose';
 
 //? Imports de usuario
 import { PaginatedType, PaginationType } from '@common/domain/interfaces';
 import { BaseRepository } from '@common/repositories';
 
+import { JOB_TEMPLATE_RULES } from '@job-templates/domain/constants';
 import { JobTemplateEntity, TemplateOwnerEntity } from '@job-templates/domain/entities';
 import { JobTemplatesRepository } from '@job-templates/domain/repositories';
 import { JobTemplateMapper } from '@job-templates/infrastructure/persistence/job-template.mapper';
 import {
   JobTemplates,
   TEMPLATE_NAME_COLLATION,
+  TEMPLATE_SLOT_KEY,
 } from '@job-templates/infrastructure/persistence/schemas';
+
+const MAX_SLOTS = JOB_TEMPLATE_RULES.MAX_TEMPLATES_PER_PROFILE;
+const DUPLICATE_KEY = 11000;
+
+//? E11000 del índice de huecos (otra alta ocupó el mismo hueco a la vez), no el de un nombre repetido
+const isSlotTaken = (error: unknown): boolean =>
+  error instanceof mongo.MongoServerError &&
+  error.code === DUPLICATE_KEY &&
+  TEMPLATE_SLOT_KEY in (error.keyPattern ?? {});
 
 @Injectable()
 export class MongoDBJobTemplatesRepository
@@ -88,6 +99,41 @@ export class MongoDBJobTemplatesRepository
       .findOne({ ...this.ownerFilter(owner), name })
       .collation(TEMPLATE_NAME_COLLATION);
     return this.mapToDomain(DOCUMENT);
+  }
+  //#endregion
+
+  //#region CREATE
+  /**
+   * Guarda la plantilla en el primer hueco libre de su perfil (0..19). Si otra alta simultánea ocupa ese
+   * hueco, el índice único la rechaza y se reintenta con el siguiente. Cada choque significa que otra alta
+   * ocupó un hueco, así que como mucho hay `MAX_SLOTS` intentos.
+   *
+   * @returns La plantilla guardada, o `null` si el perfil ya no tiene huecos libres (límite alcanzado).
+   * @throws El E11000 de un nombre repetido (lo traduce a 409 el `MongooseExceptionFilter`).
+   */
+  async create(jobTemplate: JobTemplateEntity): Promise<JobTemplateEntity | null> {
+    const FILTER = this.ownerFilter(jobTemplate.owner);
+
+    for (let attempt = 0; attempt < MAX_SLOTS; attempt++) {
+      const USED_SLOTS = new Set<number>(await this.jobTemplatesModel.distinct('slot', FILTER));
+      const FREE_SLOT = Array.from({ length: MAX_SLOTS }, (_, slot) => slot).find(
+        (slot) => !USED_SLOTS.has(slot),
+      );
+
+      if (FREE_SLOT === undefined) return null;
+
+      try {
+        const DOCUMENT = await new this.jobTemplatesModel({
+          ...this.mapToDb(jobTemplate),
+          slot: FREE_SLOT,
+        }).save();
+        return this.mapToDomain(DOCUMENT);
+      } catch (error) {
+        if (!isSlotTaken(error)) throw error;
+      }
+    }
+
+    return null;
   }
   //#endregion
 

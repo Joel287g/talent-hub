@@ -598,6 +598,7 @@ erDiagram
     JOB_TEMPLATES {
         ObjectId _id PK
         TemplateOwner owner "userId + perfil dueño (inmutable)"
+        number slot UK "Hueco 0..19 en su perfil (único por perfil, inmutable): límite estricto de 20"
         string name UK "Nombre interno (máx. 100), único por perfil sin distinguir mayúsculas ni tildes"
 
         string title "Opcional (máx. 100)"
@@ -653,7 +654,7 @@ erDiagram
 | **Editable** | `PATCH` parcial: omitido = sin cambios, `null` = se borra (salvo `name`). `owner` no cambia nunca |
 | **Borrado físico** | Una plantilla no es pública ni tiene postulaciones: `DELETE` la borra de verdad |
 | **Nombre único por perfil** | Sin distinguir mayúsculas ni tildes (collation `es`, strength 1). Se consulta antes de guardar (**409**); el índice único es la última defensa |
-| **Límite** | Máximo `JOB_TEMPLATE_RULES.MAX_TEMPLATES_PER_PROFILE` (20) por perfil (**409** al superarlo) |
+| **Límite** | Máximo `JOB_TEMPLATE_RULES.MAX_TEMPLATES_PER_PROFILE` (20) por perfil (**409** al superarlo). Estricto también con altas simultáneas: cada plantilla ocupa un hueco (`slot` 0..19) con índice único por perfil |
 
 ### 🧩 Dominio (`src/job-templates/domain/`)
 
@@ -664,7 +665,7 @@ erDiagram
 | `TemplateScheduleEntity` | Zona horaria IANA y horas opcionales (juntas, `HH:mm`, distintas). `fromJobSchedule(schedule)` copia la zona y, solo con `sameHoursEveryDay`, las horas |
 | Reutilizado de `jobs` | `JobPositionEntity`, `JobBenefitsEntity` (con `MealsAllowanceEntity` y `CostumeEntity`), `JOB_OFFER_RULES.MAX_POSITIONS`, `isTimeZone` / `isLocalTime` y `JobErrors` para puestos y ofertas |
 | `JobTemplateErrors` | Catálogo `TEMPLATE-*` (`src/job-templates/domain/exceptions/`) |
-| `JOB_TEMPLATES_REPOSITORY` | Puerto: `findById`, `findByOwner`, `countByOwner`, `findByName` (collation del índice único), `create`, `update` (`$set` del contenido, nunca `owner`), `delete` (físico), `exists` |
+| `JOB_TEMPLATES_REPOSITORY` | Puerto: `findById`, `findByOwner`, `countByOwner`, `findByName` (collation del índice único), `create` (`null` si no quedan huecos), `update` (`$set` del contenido, nunca `owner` ni `slot`), `delete` (físico), `exists` |
 
 - **Límite en la entidad:** el caso de uso cuenta las plantillas del perfil (`countByOwner`) y se lo pasa a `create` / `fromJobOffer`, que lanzan el 409.
 - **Edición atómica:** `update()` valida todos los cambios antes de aplicar ninguno, así que un campo inválido no deja la plantilla a medio cambiar.
@@ -694,8 +695,8 @@ erDiagram
 | Caso de uso | Qué hace | Errores |
 | :---------- | :------- | :------ |
 | `CheckJobTemplateNameUseCase` | `findByName` en el perfil; la propia plantilla no cuenta (`exceptId`) | 409 `TEMPLATE-NAME_ALREADY_EXISTS` (`JOB_TEMP-APP-USE-CHEC_JOB_TEMP_NAME-001`) |
-| `CreateJobTemplateUseCase` | `countByOwner` ➔ `JobTemplateEntity.create()` ➔ `create` | 409 límite; 400 reglas |
-| `CreateJobTemplateFromOfferUseCase` | Lee la oferta con `JOB_OFFERS_REPOSITORY` ➔ `countByOwner` ➔ `fromJobOffer()` ➔ `create` | 404 `JOB-NOT_FOUND` (`JOB_TEMP-APP-USE-CREA_JOB_TEMP_FROM_OFFE-001`); 404 de otro perfil; 409 límite |
+| `CreateJobTemplateUseCase` | `countByOwner` ➔ `JobTemplateEntity.create()` ➔ `create` | 409 límite (`JOB_TEMP-DOM-ENT-JOB_TEMP-001`, o `JOB_TEMP-APP-USE-CREA_JOB_TEMP-001` si otra alta simultánea ocupó el último hueco); 400 reglas |
+| `CreateJobTemplateFromOfferUseCase` | Lee la oferta con `JOB_OFFERS_REPOSITORY` ➔ `countByOwner` ➔ `fromJobOffer()` ➔ `create` | 404 `JOB-NOT_FOUND` (`JOB_TEMP-APP-USE-CREA_JOB_TEMP_FROM_OFFE-001`); 404 de otro perfil; 409 límite (`JOB_TEMP-DOM-ENT-JOB_TEMP-008` / `JOB_TEMP-APP-USE-CREA_JOB_TEMP_FROM_OFFE-002`) |
 | `FindJobTemplateUseCase` | Por id, solo si `isOwnedBy(perfil activo)` | 404 `TEMPLATE-NOT_FOUND` (`JOB_TEMP-APP-USE-FIND_JOB_TEMP-001`), también si es de otro perfil |
 | `FindMyJobTemplatesUseCase` | `findByOwner` del perfil activo, paginado | 404 perfil activo |
 | `UpdateJobTemplateUseCase` | `update()` ➔ `update`; `null` si se borró entretanto | 404 `JOB_TEMP-APP-USE-UPDA_JOB_TEMP-001`; 400 |
@@ -710,7 +711,7 @@ erDiagram
 
 - El listado y el detalle tienen un solo caso de uso: el controlador los llamará directamente.
 - Cambiar solo las mayúsculas o tildes del propio nombre está permitido (`gogós sábado` ➔ `Gogós Sábado`).
-- //! El límite de 20 se comprueba con una consulta previa: dos altas simultáneas con 19 plantillas podrían dejar el perfil en 21. El índice único solo protege el nombre.
+- **Límite estricto con huecos:** el recuento previo (`countByOwner`) anticipa el 409, y la persistencia lo garantiza. `MongoDBJobTemplatesRepository.create` guarda la plantilla en el primer hueco libre (`slot` 0..19); si otra alta simultánea ocupa el mismo hueco, el índice único `{ owner, slot }` la rechaza y se reintenta con el siguiente. Sin huecos libres devuelve `null` y el caso de uso responde **409**. Al borrar, el hueco queda libre solo. `slot` es un detalle de persistencia: no está en la entidad ni en la respuesta.
 
 ### Guardar una oferta como plantilla
 

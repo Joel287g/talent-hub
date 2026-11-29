@@ -10,6 +10,7 @@ import { Address, AddressSchema } from '@common/infrastructure/persistence/schem
 import { JOB_OFFER_RULES } from '@jobs/domain/constants';
 import { VenueTypeEnum } from '@jobs/domain/enums';
 
+import { JOB_TEMPLATE_RULES } from '@job-templates/domain/constants';
 import {
   TemplateBenefits,
   TemplateBenefitsSchema,
@@ -45,6 +46,18 @@ export class JobTemplates extends Document {
   //? Perfil dueño (personal o una empresa): ningún otro perfil la ve, aunque sea del mismo usuario
   @Prop({ required: true, type: TemplateOwnerSchema, immutable: true })
   owner: TemplateOwner;
+
+  //! Hueco que ocupa en su perfil (0..19). El índice único { owner, slot } impide la plantilla 21 aunque
+  //! lleguen altas simultáneas. Solo existe en la persistencia: lo asigna el repositorio, no la entidad
+  @Prop({
+    required: true,
+    type: Number,
+    min: 0,
+    max: JOB_TEMPLATE_RULES.MAX_TEMPLATES_PER_PROFILE - 1,
+    immutable: true,
+    validate: { validator: Number.isInteger, message: 'slot must be an integer' },
+  })
+  slot: number;
 
   //* Nombre interno para reconocerla en el listado (ej. «Gogós sábado noche»). Único por perfil
   @Prop({ required: true, type: String, trim: true, maxlength: TEXT_MAX_LENGTH.TITLE })
@@ -137,3 +150,17 @@ JobTemplatesSchema.index(
   },
   { unique: true, collation: TEMPLATE_NAME_COLLATION },
 );
+
+//! Límite estricto de plantillas por perfil: solo existen `MAX_TEMPLATES_PER_PROFILE` huecos (0..19)
+JobTemplatesSchema.index(
+  {
+    'owner.userId': 1,
+    'owner.profileType': 1,
+    'owner.businessProfileId': 1,
+    slot: 1,
+  },
+  { unique: true },
+);
+
+//* Campo propio del índice de huecos: distingue su E11000 (`keyPattern`) del de un nombre repetido
+export const TEMPLATE_SLOT_KEY = 'slot';

@@ -2,6 +2,7 @@ export {
   JobTemplates,
   JobTemplatesSchema,
   TEMPLATE_NAME_COLLATION,
+  TEMPLATE_SLOT_KEY,
 } from '@job-templates/infrastructure/persistence/schemas/job-template.schema';
 
 export {

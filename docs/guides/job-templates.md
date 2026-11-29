@@ -61,7 +61,7 @@ Una plantilla de otro perfil (aunque sea del mismo usuario) responde **404**, ig
 - Solo `name` es obligatorio (único en el perfil, sin distinguir mayúsculas ni tildes). Todo lo demás puede faltar.
 - Lo que se informa debe ser válido: los puestos, la dirección y los beneficios van **completos** y con las mismas reglas que en una oferta.
 - `schedule` lleva `timezone` y, opcionalmente, `startTime` + `endTime` (los dos o ninguno). **Sin fechas:** si llegan, el `ValidationPipe` las descarta, igual que el `owner` o el `id`.
-- Máximo **20** plantillas por perfil.
+- Máximo **20** plantillas por perfil, también con altas simultáneas (ver la nota de concurrencia en «Errores»).
 
 ```json
 {
@@ -123,17 +123,14 @@ GET /job-templates/:id  ──►  el cliente precarga el formulario  ──► 
 | Oferta de origen inexistente o con id mal formado              | **404** `JOB-NOT_FOUND`                     | `JOB_TEMP-APP-USE-CREA_JOB_TEMP_FROM_OFFE-001`         |
 | Oferta de origen publicada por otro perfil                     | **404** `JOB-NOT_FOUND`                     | `JOB_TEMP-DOM-ENT-JOB_TEMP-007`                        |
 | Nombre ya en uso en el perfil                                  | **409** `TEMPLATE-NAME_ALREADY_EXISTS`      | `JOB_TEMP-APP-USE-CHEC_JOB_TEMP_NAME-001`              |
-| El perfil ya tiene 20 plantillas                               | **409** `TEMPLATE-LIMIT_REACHED`            | `JOB_TEMP-DOM-ENT-JOB_TEMP-001` / `008`                |
+| El perfil ya tiene 20 plantillas                               | **409** `TEMPLATE-LIMIT_REACHED`            | `JOB_TEMP-DOM-ENT-JOB_TEMP-001` / `008` (con altas simultáneas, `JOB_TEMP-APP-USE-CREA_JOB_TEMP-001` / `CREA_JOB_TEMP_FROM_OFFE-002`) |
 
 El detalle de cada código está en las tablas «Dominio» y «Aplicación» del [Diagrama ER (sección 3)](../architecture/entity-relationship-diagram.md).
 
-> //! **Concurrencia:** dos altas simultáneas con el mismo nombre pueden superar a la vez la consulta previa. El índice único (con la misma collation) rechaza la segunda y el `MongooseExceptionFilter` responde **409**. El límite de 20 no tiene índice: dos altas simultáneas con 19 plantillas podrían dejar el perfil en 21.
-
----
-
-## 5. Pendiente
-
-- //TODO: Decidir si el límite de 20 debe ser estricto también con peticiones simultáneas (contador por perfil con escritura condicional).
+> //! **Concurrencia:** las consultas previas (nombre y recuento) pueden superarse a la vez con peticiones simultáneas, así que la base de datos tiene la última palabra:
+>
+> - **Nombre:** el índice único (con la misma collation) rechaza la segunda alta y el `MongooseExceptionFilter` responde **409**.
+> - **Límite de 20:** cada plantilla ocupa un hueco (`slot` 0..19) con índice único por perfil. El repositorio elige el primer hueco libre y, si otra alta se lo quita, reintenta con el siguiente; sin huecos libres responde **409** `TEMPLATE-LIMIT_REACHED` (`JOB_TEMP-APP-USE-CREA_JOB_TEMP-001` / `JOB_TEMP-APP-USE-CREA_JOB_TEMP_FROM_OFFE-002`). Nunca puede haber 21.
 
 ---
 
